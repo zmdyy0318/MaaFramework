@@ -40,7 +40,7 @@ if str(binding_dir) not in sys.path:
 
 from maa.library import Library
 from maa.resource import Resource, ResourceEventSink
-from maa.controller import DbgController, CustomController, Win32Controller, ControllerEventSink
+from maa.controller import DbgController, CustomController, Win32Controller, KWinController, ControllerEventSink
 from maa.tasker import Tasker, TaskerEventSink
 from maa.toolkit import Toolkit
 from maa.custom_action import CustomAction
@@ -472,7 +472,8 @@ def test_tasker_api(resource: Resource, controller: DbgController):
     # 测试全局选项 (静态方法)
     Tasker.set_save_draw(True)
     Tasker.set_stdout_level(LoggingLevelEnum.All)
-    Tasker.set_log_dir("debug")
+    log_dir = install_dir / "bin" / "debug" / "新建文件夹"
+    assert Tasker.set_log_dir(log_dir)
     Tasker.set_debug_mode(True)
     Tasker.set_save_on_error(True)
     Tasker.set_draw_quality(85)
@@ -743,6 +744,64 @@ def test_toolkit():
     print("  PASS: toolkit")
 
 
+def test_background_managed_keys_api():
+    print("\n=== test_background_managed_keys_api ===")
+
+    # Test with DbgController (non-Win32, should fail)
+    dbg_controller = DbgController(
+        install_dir / "test" / "PipelineSmoking" / "Screenshot",
+    )
+    dbg_ret = dbg_controller.set_background_managed_keys([0x57, 0x41])
+    print(f"  dbg_controller set_background_managed_keys: {dbg_ret}")
+    assert not dbg_ret, "DbgController should not support BackgroundManagedKeys"
+
+    # Test with Win32 controller if available
+    desktop_windows = Toolkit.find_desktop_windows()
+    if desktop_windows:
+        win32_controller = None
+        for window in desktop_windows:
+            try:
+                win32_controller = Win32Controller(window.hwnd)
+                break
+            except RuntimeError:
+                continue
+
+        if win32_controller is not None:
+            # Set option before connection
+            ret = win32_controller.set_background_managed_keys([0x57, 0x41])
+            print(
+                f"  win32_controller set_background_managed_keys (before connection): {ret}"
+            )
+            assert (
+                ret
+            ), "Win32Controller should support BackgroundManagedKeys before connection"
+
+            # After connection, setting non-empty array should succeed
+            win32_controller.post_connection().wait()
+            ret_post = win32_controller.set_background_managed_keys([0x57, 0x41])
+            print(
+                f"  win32_controller set_background_managed_keys (after connection): {ret_post}"
+            )
+            assert (
+                ret_post
+            ), "Win32Controller should support BackgroundManagedKeys after connection"
+
+            # Empty array should clear managed keys
+            ret_clear = win32_controller.set_background_managed_keys([])
+            print(
+                f"  win32_controller set_background_managed_keys (clear with empty): {ret_clear}"
+            )
+            assert (
+                ret_clear
+            ), "Win32Controller should support clearing BackgroundManagedKeys with empty array"
+        else:
+            print("  SKIP: failed to create Win32 controller")
+    else:
+        print("  SKIP: no desktop windows found for Win32 test")
+
+    print("  PASS: background managed keys API")
+
+
 def test_win32_relative_move():
     print("\n=== test_win32_relative_move ===")
 
@@ -776,6 +835,40 @@ def test_win32_relative_move():
     print("  PASS: win32 relative_move")
 
 
+def test_kwin_controller_create():
+    print("\n=== test_kwin_controller_create ===")
+
+    # KWinController 仅在 Linux 上可用，且需要 MaaKWinControllerCreate API 存在
+    try:
+        controller = KWinController(
+            device_node="/dev/uinput",
+            screen_width=1920,
+            screen_height=1080,
+            use_win32_vk_code=False,
+        )
+        print(f"  KWinController created: {controller}")
+
+        # 检查连接前状态
+        print(f"  connected: {controller.connected}")
+        print(f"  uuid: {controller.uuid}")
+        print(f"  info: {controller.info}")
+
+        # 验证 info 中的类型
+        info = controller.info
+        assert isinstance(info, dict), "info should be a dict"
+        assert "type" in info, "info should contain 'type'"
+        assert info["type"] == "KWin", "KWin controller type should be 'KWin'"
+
+        # 测试 post_inactive (空操作，应总是成功)
+        controller.post_inactive().wait()
+
+        print("  PASS: KWinController creation")
+
+    except RuntimeError as e:
+        # KWin 控制器创建可能因 API 缺失或缺少 /dev/uinput 权限等环境问题失败
+        print(f"  SKIP: KWinController not available in this environment ({e})")
+
+
 # ============================================================================
 # 主入口
 # ============================================================================
@@ -803,8 +896,14 @@ if __name__ == "__main__":
     # 测试 Toolkit
     test_toolkit()
 
+    # 测试 BackgroundManagedKeys 选项
+    test_background_managed_keys_api()
+
     # 测试 Win32 relative_move 正路径
     test_win32_relative_move()
+
+    # 测试 KWinController 创建
+    test_kwin_controller_create()
 
     print("\n" + "=" * 50)
     print("All binding tests passed!")

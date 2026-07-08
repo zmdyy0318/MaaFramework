@@ -14,6 +14,7 @@ option(WITH_CUSTOM_CONTROLLER "build with custom controller" ON)
 option(WITH_PLAYCOVER_CONTROLLER "build with PlayCover controller for macOS" ON)
 option(WITH_GAMEPAD_CONTROLLER "build with virtual gamepad controller for Windows" ON)
 option(WITH_WLROOTS_CONTROLLER "build with wlroots controller for Linux" ON)
+option(WITH_KWIN_CONTROLLER "build with KWin controller for Linux (uinput + PipeWire)" ON)
 option(WITH_RECORD_CONTROLLER "build with record controller for recording" ON)
 option(WITH_REPLAY_CONTROLLER "build with replay controller" ON)
 option(WITH_DBG_CONTROLLER "build with debug controller" OFF)
@@ -41,6 +42,13 @@ set(MAA_PRIVATE_INC ${CMAKE_SOURCE_DIR}/source/include)
 if(NOT WITH_REPLAY_CONTROLLER)
     message(STATUS "Replay controller is disabled, disable BUILD_PIPELINE_TESTING")
     set(BUILD_PIPELINE_TESTING OFF)
+endif()
+
+# check options
+if(BUILD_PIPELINE_TESTING AND NOT WITH_DBG_CONTROLLER)
+    message(FATAL_ERROR
+            "BUILD_PIPELINE_TESTING requires WITH_DBG_CONTROLLER because PipelineTesting uses the debug controller. "
+            "Please configure with -DWITH_DBG_CONTROLLER=ON or -DBUILD_PIPELINE_TESTING=OFF.")
 endif()
 
 if(WITH_WIN32_CONTROLLER AND NOT WIN32)
@@ -71,6 +79,11 @@ endif()
 if(WITH_WLROOTS_CONTROLLER AND (NOT LINUX OR ANDROID))
     message(STATUS "Not on Linux, disable WITH_WLROOTS_CONTROLLER")
     set(WITH_WLROOTS_CONTROLLER OFF)
+endif()
+
+if(WITH_KWIN_CONTROLLER AND (NOT LINUX OR ANDROID))
+    message(STATUS "Not on Linux, disable WITH_KWIN_CONTROLLER")
+    set(WITH_KWIN_CONTROLLER OFF)
 endif()
 
 if(WITH_MAA_AGENT)

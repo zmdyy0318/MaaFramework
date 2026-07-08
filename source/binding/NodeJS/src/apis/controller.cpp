@@ -229,6 +229,17 @@ void ControllerImpl::set_mouse_lock_follow(bool enabled)
     }
 }
 
+void ControllerImpl::set_background_managed_keys(std::vector<int32_t> keycodes)
+{
+    if (!MaaControllerSetOption(
+            controller,
+            MaaCtrlOption_BackgroundManagedKeys,
+            keycodes.empty() ? nullptr : keycodes.data(),
+            static_cast<MaaSize>(sizeof(int32_t) * keycodes.size()))) {
+        throw maajs::MaaError { "Controller set background_managed_keys failed" };
+    }
+}
+
 maajs::ValueType ControllerImpl::post_key_down(maajs::ValueType self, maajs::EnvType, int32_t keycode)
 {
     auto id = MaaControllerPostKeyDown(controller, keycode);
@@ -376,6 +387,7 @@ void ControllerImpl::init_proto(maajs::ObjectType proto, maajs::FunctionType)
     MAA_BIND_FUNC(proto, "post_touch_up", ControllerImpl::post_touch_up);
     MAA_BIND_FUNC(proto, "post_relative_move", ControllerImpl::post_relative_move);
     MAA_BIND_SETTER(proto, "mouse_lock_follow", ControllerImpl::set_mouse_lock_follow);
+    MAA_BIND_SETTER(proto, "background_managed_keys", ControllerImpl::set_background_managed_keys);
     MAA_BIND_FUNC(proto, "post_key_down", ControllerImpl::post_key_down);
     MAA_BIND_FUNC(proto, "post_key_up", ControllerImpl::post_key_up);
     MAA_BIND_FUNC(proto, "post_scroll", ControllerImpl::post_scroll);
@@ -710,8 +722,8 @@ maajs::ValueType load_gamepad_controller(maajs::EnvType env)
 
 WlRootsControllerImpl* WlRootsControllerImpl::ctor(const maajs::CallbackInfo& info)
 {
-    auto [wlr_socket_path] = maajs::UnWrapArgs<WlRootsControllerCtorParam, void>(info);
-    auto ctrl = MaaWlRootsControllerCreate(wlr_socket_path.c_str());
+    auto [wlr_socket_path, use_win32_vk_code] = maajs::UnWrapArgs<WlRootsControllerCtorParam, void>(info);
+    auto ctrl = MaaWlRootsControllerCreate(wlr_socket_path.c_str(), use_win32_vk_code.value_or(false));
     if (!ctrl) {
         return nullptr;
     }
@@ -750,6 +762,28 @@ maajs::PromiseType WlRootsControllerImpl::find(maajs::EnvType env)
     std::ignore = env;
     throw_toolkit_unavailable("WlRootsController.find");
 #endif
+}
+
+KWinControllerImpl* KWinControllerImpl::ctor(const maajs::CallbackInfo& info)
+{
+    auto [device_node, screen_width, screen_height, use_win32_vk_code] = maajs::UnWrapArgs<KWinControllerCtorParam, void>(info);
+    auto ctrl = MaaKWinControllerCreate(device_node.c_str(), screen_width, screen_height, use_win32_vk_code.value_or(false));
+    if (!ctrl) {
+        return nullptr;
+    }
+    return new KWinControllerImpl(ctrl, true);
+}
+
+void KWinControllerImpl::init_proto(maajs::ObjectType, maajs::FunctionType)
+{
+}
+
+maajs::ValueType load_kwin_controller(maajs::EnvType env)
+{
+    maajs::FunctionType ctor;
+    maajs::NativeClass<KWinControllerImpl>::init<ControllerImpl>(env, ctor, &ExtContext::get(env)->controllerCtor);
+    ExtContext::get(env)->kwinControllerCtor = maajs::PersistentFunction(ctor);
+    return ctor;
 }
 
 void WlRootsControllerImpl::init_proto(maajs::ObjectType, maajs::FunctionType ctor)

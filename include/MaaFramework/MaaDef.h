@@ -368,18 +368,19 @@ typedef uint64_t MaaWin32ScreencapMethod;
  *
  * Different applications process input differently, there is no universal solution.
  *
- * | Method                       | Compatibility | Require Admin | Seize Mouse  | Background Support | Notes |
- * |------------------------------|---------------|---------------|--------------|--------------------|-------------------------------------------------------------
- * | | Seize                        | High          | No            | Yes          | No                 | | | SendMessage                  |
- * Medium        | Maybe         | No           | Yes                |                                                             | |
- * PostMessage                  | Medium        | Maybe         | No           | Yes                | | | LegacyEvent                  | Low
- * | No            | Yes          | No                 |                                                             | | PostThreadMessage
- * | Low           | Maybe         | No           | Yes                |                                                             | |
- * SendMessageWithCursorPos     | Medium        | Maybe         | Briefly      | Yes                | Moves cursor to target position, then
- * restores              | | PostMessageWithCursorPos     | Medium        | Maybe         | Briefly      | Yes                | Moves cursor
- * to target position, then restores              | | SendMessageWithWindowPos     | Medium        | Maybe         | No           | Yes |
- * Moves window to align target with cursor, then restores     | | PostMessageWithWindowPos     | Medium        | Maybe         | No | Yes |
- * Moves window to align target with cursor, then restores     |
+ * | Method                       | Compatibility | Require Admin | Seize Mouse | Background Support | Notes |
+ * |------------------------------|---------------|---------------|-------------|--------------------|-------------------------------------------------------------|
+ * | Seize                        | High          | No            | Yes         | No                 | | | SendMessage                  |
+ * Medium        | Maybe         | No          | Yes                |                                                             | |
+ * PostMessage                  | Medium        | Maybe         | No          | Yes                | | | LegacyEvent                  | Low
+ * | No            | Yes         | No                 |                                                             | | PostThreadMessage |
+ * Low           | Maybe         | No          | Yes                | Deprecated                                                  | |
+ * SendMessageWithCursorPos     | Medium        | Maybe         | Briefly     | Yes                | Moves cursor to target position, then
+ * restores              | | PostMessageWithCursorPos     | Medium        | Maybe         | Briefly     | Yes                | Moves cursor
+ * to target position, then restores              | | SendMessageWithWindowPos     | Medium        | Maybe         | No          | Yes |
+ * Moves window to align target with cursor, then restores     | | PostMessageWithWindowPos     | Medium        | Maybe         | No | Yes
+ * | Moves window to align target with cursor, then restores     | | Interception                 | Medium        | Yes           | No | No
+ * | Driver-level input injection via the Interception driver    |
  *
  * Note:
  * - Admin rights mainly depend on the target application's privilege level.
@@ -400,6 +401,7 @@ typedef uint64_t MaaWin32InputMethod;
 #define MaaWin32InputMethod_PostMessageWithCursorPos (1ULL << 6)
 #define MaaWin32InputMethod_SendMessageWithWindowPos (1ULL << 7)
 #define MaaWin32InputMethod_PostMessageWithWindowPos (1ULL << 8)
+#define MaaWin32InputMethod_Interception (1ULL << 9)
 
 // MaaMacOSScreencapMethod:
 /**
@@ -431,6 +433,39 @@ typedef uint64_t MaaMacOSInputMethod;
 #define MaaMacOSInputMethod_None 0ULL
 #define MaaMacOSInputMethod_GlobalEvent 1ULL
 #define MaaMacOSInputMethod_PostToPid (1ULL << 1)
+
+// MaaLinuxScreencapMethod:
+/**
+ * @brief Linux Screencap method
+ *
+ * Select ONE method only.
+ *
+ * | Method          | Description                                           |
+ * |-----------------|-------------------------------------------------------|
+ * | Wlr             | Screencap using `wlr-screencopy-unstable-v1` protocol |
+ * | PipeWire        | Screencap using PipeWire                              |
+ */
+typedef uint64_t MaaLinuxScreencapMethod;
+#define MaaLinuxScreencapMethod_None 0ULL
+#define MaaLinuxScreencapMethod_Wlr 1ULL
+#define MaaLinuxScreencapMethod_ExtImage (1ULL << 1)
+#define MaaLinuxScreencapMethod_PipeWire (1ULL << 2)
+
+// MaaLinuxInputMethod:
+/**
+ * @brief Linux Input method
+ *
+ * Select ONE method only.
+ *
+ * | Method          | Description                                                                               |
+ * |-----------------|-------------------------------------------------------------------------------------------|
+ * | Wlr             | Input using `virtual-keyboard-unstable-v1` and `wlr-virtual-pointer-unstable-v1` protocol |
+ * | UInput          | Input using `/dev/uinput`                                                                 |
+ */
+typedef uint64_t MaaLinuxInputMethod;
+#define MaaLinuxInputMethod_None 0ULL
+#define MaaLinuxInputMethod_Wlr 1ULL
+#define MaaLinuxInputMethod_UInput (1ULL << 1)
 
 // MaaGamepadType:
 /**

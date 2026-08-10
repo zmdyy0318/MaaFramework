@@ -46,6 +46,7 @@ __all__ = [
     "MaaToolkitAdbDeviceHandle",
     "MaaToolkitDesktopWindowListHandle",
     "MaaToolkitDesktopWindowHandle",
+    "MaaToolkitPortalHelperHandle",
     "MaaMacOSPermission",
     # Bitmask / method aliases
     "MaaAdbScreencapMethod",
@@ -54,6 +55,8 @@ __all__ = [
     "MaaWin32InputMethod",
     "MaaMacOSScreencapMethod",
     "MaaMacOSInputMethod",
+    "MaaLinuxScreencapMethod",
+    "MaaLinuxInputMethod",
     "MaaGamepadType",
     "MaaControllerFeature",
     # FFI callback factories
@@ -75,6 +78,8 @@ __all__ = [
     "MaaWin32InputMethodEnum",
     "MaaMacOSScreencapMethodEnum",
     "MaaMacOSInputMethodEnum",
+    "MaaLinuxScreencapMethodEnum",
+    "MaaLinuxInputMethodEnum",
     "MaaGamepadTypeEnum",
     "MaaGamepadButtonEnum",
     "MaaGamepadContactEnum",
@@ -465,6 +470,7 @@ class MaaWin32InputMethodEnum(IntEnum):
     | PostMessageWithCursorPos | Medium | Maybe | Briefly     | Yes| Moves cursor to target, then restores |
     | SendMessageWithWindowPos | Medium | Maybe | No          | Yes| Moves window to align w/ cursor, rest.|
     | PostMessageWithWindowPos | Medium | Maybe | No          | Yes| Moves window to align w/ cursor, rest.|
+    | Interception             | Medium | Yes   | No          | No | Driver-level input injection via Interception driver |
 
     Note:
     - Admin rights mainly depend on the target application's privilege level.
@@ -486,6 +492,7 @@ class MaaWin32InputMethodEnum(IntEnum):
     PostMessageWithCursorPos = 1 << 6
     SendMessageWithWindowPos = 1 << 7
     PostMessageWithWindowPos = 1 << 8
+    Interception = 1 << 9
 
 
 MaaMacOSScreencapMethod = ctypes.c_uint64
@@ -530,6 +537,53 @@ class MaaMacOSInputMethodEnum(IntEnum):
 
     GlobalEvent = 1
     PostToPid = 1 << 1
+
+
+MaaLinuxScreencapMethod = ctypes.c_uint64
+
+
+class MaaLinuxScreencapMethodEnum(IntEnum):
+    """
+    Linux screencap method.
+
+    No bitwise OR, select ONE method only.
+
+    No default value. Client should choose one as default.
+
+    | Method          | Description                                           |
+    |-----------------|-------------------------------------------------------|
+    | Wlr             | Screencap using `wlr-screencopy-unstable-v1` protocol |
+    | PipeWire        | Screencap using PipeWire                              |
+    """
+
+    Null = 0
+
+    Wlr = 1
+    ExtImage = 1 << 1
+    PipeWire = 1 << 2
+
+
+MaaLinuxInputMethod = ctypes.c_uint64
+
+
+class MaaLinuxInputMethodEnum(IntEnum):
+    """
+    Linux input method.
+
+    No bitwise OR, select ONE method only.
+
+    No default value. Client should choose one as default.
+
+    | Method          | Description                                                                               |
+    |-----------------|-------------------------------------------------------------------------------------------|
+    | Wlr             | Input using `virtual-keyboard-unstable-v1` and `wlr-virtual-pointer-unstable-v1` protocol |
+    | UInput          | Input using `/dev/uinput`                                                                 |
+    """
+
+    Null = 0
+
+    Wlr = 1
+    UInput = 1 << 1
 
 
 # No bitwise OR, just set it
@@ -663,6 +717,8 @@ MaaToolkitDesktopWindowListHandle = ctypes.c_void_p
 MaaToolkitDesktopWindowHandle = ctypes.c_void_p
 
 MaaMacOSPermission = ctypes.c_int32
+
+MaaToolkitPortalHelperHandle = ctypes.c_void_p
 
 
 class MaaMacOSPermissionEnum(IntEnum):

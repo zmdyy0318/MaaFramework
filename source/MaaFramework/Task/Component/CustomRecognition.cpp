@@ -71,8 +71,32 @@ void CustomRecognition::analyze()
         best_result_ = res;
     }
 
+    if (debug_draw_) {
+        auto draw = draw_result(all_results_);
+        handle_draw(draw);
+    }
+
     auto cost = duration_since(start_time);
     LogDebug << VAR(name_) << VAR(param_.name) << VAR(all_results_) << VAR(filtered_results_) << VAR(best_result_) << VAR(cost) << VAR(ret);
+}
+
+cv::Mat CustomRecognition::draw_result(const ResultsVec& results) const
+{
+    cv::Mat image_draw = draw_roi();
+    const auto color = cv::Scalar(0, 0, 255);
+
+    std::string custom_flag = std::format("Custom: {}, {}", param_.name, best_result_ ? "hit" : "miss");
+    cv::putText(image_draw, custom_flag, cv::Point(5, 25), cv::FONT_HERSHEY_SIMPLEX, 0.8, color, 2);
+
+    for (size_t i = 0; i != results.size(); ++i) {
+        const cv::Rect& my_box = results.at(i).box;
+        cv::rectangle(image_draw, my_box, color, 1);
+
+        std::string flag = std::format("{}: [{}, {}, {}, {}]", i, my_box.x, my_box.y, my_box.width, my_box.height);
+        cv::putText(image_draw, flag, cv::Point(my_box.x, my_box.y - 5), cv::FONT_HERSHEY_PLAIN, 1.2, color, 1);
+    }
+
+    return image_draw;
 }
 
 MAA_TASK_NS_END
